@@ -1,0 +1,74 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "pred_by_dow",
+  "position": {
+    "x": 660,
+    "y": 30,
+    "z": 1,
+    "height": 350,
+    "width": 580,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "weekDayName"
+                }
+              },
+              "queryRef": "greentaxi_predicted.weekDayName",
+              "nativeQueryRef": "weekDayName",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "predictedtrip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.predictedtrip_duration",
+              "nativeQueryRef": "predictedtrip_duration"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "trip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.trip_duration",
+              "nativeQueryRef": "trip_duration"
+            }
+          ]
+        },
+        "Legend": {
+          "projections": []
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

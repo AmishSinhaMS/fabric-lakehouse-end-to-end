@@ -1,0 +1,63 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "actual_vs_predicted",
+  "position": {
+    "x": 30,
+    "y": 30,
+    "z": 0,
+    "height": 350,
+    "width": 600,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "scatterChart",
+    "query": {
+      "queryState": {
+        "Details": {
+          "projections": []
+        },
+        "X": {
+          "projections": []
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "predictedtrip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.predictedtrip_duration",
+              "nativeQueryRef": "predictedtrip_duration"
+            }
+          ]
+        },
+        "category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "trip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.trip_duration",
+              "nativeQueryRef": "trip_duration",
+              "active": true
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

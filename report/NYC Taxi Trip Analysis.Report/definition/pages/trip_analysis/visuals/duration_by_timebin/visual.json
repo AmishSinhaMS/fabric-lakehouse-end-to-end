@@ -1,0 +1,74 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "duration_by_timebin",
+  "position": {
+    "x": 30,
+    "y": 100,
+    "z": 1,
+    "height": 280,
+    "width": 580,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "timeBins"
+                }
+              },
+              "queryRef": "greentaxi_predicted.timeBins",
+              "nativeQueryRef": "timeBins",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "trip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.trip_duration",
+              "nativeQueryRef": "trip_duration"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "predictedtrip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.predictedtrip_duration",
+              "nativeQueryRef": "predictedtrip_duration"
+            }
+          ]
+        },
+        "Legend": {
+          "projections": []
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

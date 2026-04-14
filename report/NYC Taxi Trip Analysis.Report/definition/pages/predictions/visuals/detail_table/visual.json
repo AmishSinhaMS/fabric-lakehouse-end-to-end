@@ -1,0 +1,94 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "detail_table",
+  "position": {
+    "x": 30,
+    "y": 400,
+    "z": 2,
+    "height": 280,
+    "width": 1210,
+    "tabOrder": 2
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "pickupDate"
+                }
+              },
+              "queryRef": "greentaxi_predicted.pickupDate",
+              "nativeQueryRef": "pickupDate"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "trip_distance"
+                }
+              },
+              "queryRef": "greentaxi_predicted.trip_distance",
+              "nativeQueryRef": "trip_distance"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "fare_amount"
+                }
+              },
+              "queryRef": "greentaxi_predicted.fare_amount",
+              "nativeQueryRef": "fare_amount"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "trip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.trip_duration",
+              "nativeQueryRef": "trip_duration"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "greentaxi_predicted"
+                    }
+                  },
+                  "Property": "predictedtrip_duration"
+                }
+              },
+              "queryRef": "greentaxi_predicted.predictedtrip_duration",
+              "nativeQueryRef": "predictedtrip_duration"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

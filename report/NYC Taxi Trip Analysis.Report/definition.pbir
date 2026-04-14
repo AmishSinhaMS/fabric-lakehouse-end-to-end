@@ -1,0 +1,13 @@
+{
+  "datasetReference": {
+    "byConnection": {
+      "pbiModelVirtualServerName": "sobe_wowvirtualserver",
+      "connectionString": null,
+      "connectionType": "pbiServiceXmlaStyleLive",
+      "name": "EntityDataSource",
+      "pbiServiceModelId": null,
+      "pbiModelDatabaseName": "817d86fd-74cd-453b-b546-be66fdcc2ab8"
+    }
+  },
+  "version": "4.0"
+}
