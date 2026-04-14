@@ -4,6 +4,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Fabric](https://img.shields.io/badge/Microsoft_Fabric-Lakehouse-0078D4)](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-overview)
+[![Power BI](https://img.shields.io/badge/Power_BI-Report-F2C811)](https://learn.microsoft.com/en-us/power-bi/)
+[![PySpark](https://img.shields.io/badge/PySpark-MLlib-E25A1C)](https://spark.apache.org/docs/latest/ml-guide.html)
 
 ---
 
@@ -11,61 +13,36 @@
 
 - [Overview](#overview)
 - [Architecture](#architecture)
-- [Prerequisites](#prerequisites)
-- [Solution Walkthrough](#solution-walkthrough)
-  - [Phase 1: Setup](#phase-1-setup)
-  - [Phase 2: Bronze Layer — Data Ingestion](#phase-2-bronze-layer--data-ingestion)
-  - [Phase 3: Silver Layer — Data Transformation](#phase-3-silver-layer--data-transformation)
-  - [Phase 4: Gold Layer — ML Predictions](#phase-4-gold-layer--ml-predictions)
-  - [Phase 5: Semantic Model & Power BI Report](#phase-5-semantic-model--power-bi-report)
-- [Project Structure](#project-structure)
+- [Workspace Inventory](#workspace-inventory)
 - [Data Sources](#data-sources)
-- [CLI Commands Reference](#cli-commands-reference)
-- [Key Learnings](#key-learnings)
+- [Fabric Items — Detailed Breakdown](#fabric-items--detailed-breakdown)
+  - [Lakehouses (3)](#lakehouses-3)
+  - [Notebooks (10)](#notebooks-10)
+  - [Data Pipeline](#data-pipeline)
+  - [Semantic Model](#semantic-model)
+  - [Power BI Report](#power-bi-report)
+- [Notebook Code — Complete Reference](#notebook-code--complete-reference)
+  - [Notebook: Bronze to Silver Transform](#notebook-bronze-to-silver-transform)
+  - [Notebook: Silver to Gold ML Pipeline](#notebook-silver-to-gold-ml-pipeline)
+- [Power BI Report — Visual Details](#power-bi-report--visual-details)
+- [Semantic Model — Measures & Schema](#semantic-model--measures--schema)
+- [How to Deploy This Solution](#how-to-deploy-this-solution)
+- [Key Learnings & Gotchas](#key-learnings--gotchas)
+- [Project Structure](#project-structure)
 - [References](#references)
 
 ---
 
 ## Overview
 
-This repository captures every step of building a complete end-to-end Lakehouse solution on Microsoft Fabric, from raw data ingestion to ML-powered Power BI dashboards. The solution uses NYC Taxi trip data to demonstrate:
+This repository captures **every detail** of building a complete end-to-end Lakehouse solution on Microsoft Fabric. Using NYC Taxi trip data, we implement:
 
-- **Medallion Architecture** (Bronze/Silver/Gold layered data management)
-- **PySpark** data cleansing, transformation, and aggregation
-- **Machine Learning** (GBT Regressor for trip duration prediction)
-- **Power BI** reporting with PBIR format (14 visuals across 3 pages)
-- **Fabric CLI** (`fab` + `pbi-cli`) for automated provisioning
-
-### What Gets Built
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                     Microsoft Fabric Workspace                      │
-│                   "urban-innovation-lakehouse"                       │
-│                                                                     │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐              │
-│  │ bronzerawdata│  │silvercleansed│  │ goldcurated  │              │
-│  │  (Lakehouse) │  │  (Lakehouse) │  │  (Lakehouse) │              │
-│  │              │  │              │  │              │              │
-│  │ green201501  │→ │ *_cleansed   │→ │ greentaxi_   │              │
-│  │ green202301  │  │ *_avg_fare   │  │ predicted    │              │
-│  │ discounts.csv│  │ *_discounts  │  │              │              │
-│  └──────────────┘  └──────────────┘  └──────┬───────┘              │
-│                                             │                       │
-│                                     ┌───────▼───────┐              │
-│                                     │ NYCTaxiTrips  │              │
-│                                     │(SemanticModel)│              │
-│                                     └───────┬───────┘              │
-│                                             │                       │
-│                                     ┌───────▼───────┐              │
-│                                     │  NYC Taxi     │              │
-│                                     │Trip Analysis  │              │
-│                                     │   (Report)    │              │
-│                                     │ 3 pages, 14   │              │
-│                                     │   visuals     │              │
-│                                     └───────────────┘              │
-└─────────────────────────────────────────────────────────────────────┘
-```
+| Layer | What It Does |
+|-------|-------------|
+| 🥉 **Bronze** | Raw data ingestion — Parquet files → Delta tables |
+| 🥈 **Silver** | Data cleansing, aggregation, discount joins |
+| 🥇 **Gold** | ML predictions (trip duration) with enriched features |
+| 📊 **BI** | Semantic model + 3-page Power BI report with 14 visuals |
 
 ---
 
@@ -74,15 +51,15 @@ This repository captures every step of building a complete end-to-end Lakehouse 
 ```mermaid
 flowchart TB
     subgraph Sources["📥 Data Sources"]
-        S1["NYC TLC Public Data<br/>green_tripdata_2015-01.parquet<br/>(22 MB, ~700K rows)"]
-        S2["NYC TLC Public Data<br/>green_tripdata_2023-01.parquet<br/>(1.4 MB, ~55K rows)"]
-        S3["Discount CSV<br/>NYC-Taxi-Discounts-Per-Day.csv"]
+        S1["NYC TLC Public Data\ngreen_tripdata_2015-01.parquet\n(22 MB, ~700K rows)"]
+        S2["NYC TLC Public Data\ngreen_tripdata_2023-01.parquet\n(1.4 MB, ~55K rows)"]
+        S3["Discount CSV\nNYC-Taxi-Discounts-Per-Day.csv"]
     end
 
     subgraph Bronze["🥉 Bronze Layer — bronzerawdata"]
-        B1["green201501<br/>(Delta table)"]
-        B2["green202301<br/>(Delta table)"]
-        B3["Files/<br/>CSV + Parquet"]
+        B1["green201501\n(Delta table)"]
+        B2["green202301\n(Delta table)"]
+        B3["Files/\nCSV + Parquet"]
     end
 
     subgraph Silver["🥈 Silver Layer — silvercleansed"]
@@ -93,17 +70,17 @@ flowchart TB
     end
 
     subgraph Gold["🥇 Gold Layer — goldcurated"]
-        G1["greentaxi_predicted<br/>ML predictions + features"]
+        G1["greentaxi_predicted\nML predictions + features"]
     end
 
     subgraph BI["📊 Business Intelligence"]
-        SM["NYCTaxiTrips<br/>Semantic Model<br/>4 DAX measures"]
-        RPT["NYC Taxi Trip Analysis<br/>3 pages, 14 visuals"]
+        SM["NYCTaxiTrips\nSemantic Model\n4 DAX measures"]
+        RPT["NYC Taxi Trip Analysis\n3 pages, 14 visuals"]
     end
 
-    S1 -->|"fab copy + table load"| B1
-    S2 -->|"fab copy + table load"| B2
-    S3 -->|"fab copy"| B3
+    S1 -->|"Ingest + Delta load"| B1
+    S2 -->|"Ingest + Delta load"| B2
+    S3 -->|"Upload"| B3
 
     B1 -->|"PySpark: filter, dedupe"| SV1
     B2 -->|"PySpark: filter, dedupe"| SV2
@@ -112,8 +89,8 @@ flowchart TB
     SV1 -->|"join discounts"| SV4
     SV2 -->|"join discounts"| SV4
 
-    SV1 -->|"GBT Regressor<br/>train on 2015"| G1
-    SV2 -->|"model.transform<br/>predict 2023"| G1
+    SV1 -->|"GBT Regressor\ntrain on 2015"| G1
+    SV2 -->|"model.transform\npredict 2023"| G1
 
     G1 --> SM
     SM --> RPT
@@ -126,267 +103,491 @@ flowchart TB
 
 ---
 
-## Prerequisites
+## Workspace Inventory
 
-| Requirement | Details |
-|-------------|---------|
-| **Microsoft Fabric** | Fabric capacity (Trial or F2+) |
-| **Fabric CLI** | `pip install ms-fabric-cli` (v1.5+) |
-| **pbi-cli** | `pip install pbi-cli-tool` (v3.10+) |
-| **Python** | 3.10+ |
-| **Azure CLI** | For authentication (`az login`) |
+**Workspace:** `urban-innovation-lakehouse` on `fabriccloud02` capacity (F16)
 
----
-
-## Solution Walkthrough
-
-### Phase 1: Setup
-
-#### 1.1 Authenticate to Fabric
-```bash
-fab auth login
-# Select: Interactive with a web browser
-```
-
-#### 1.2 Create Workspace
-```bash
-fab mkdir "urban-innovation-lakehouse.Workspace" -P "capacityName=<your-capacity>"
-```
-
-#### 1.3 Create All Three Lakehouses
-```bash
-fab mkdir "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse"
-fab mkdir "urban-innovation-lakehouse.Workspace/silvercleansed.Lakehouse"
-fab mkdir "urban-innovation-lakehouse.Workspace/goldcurated.Lakehouse"
-```
+| # | Item Name | Type | Purpose |
+|---|-----------|------|---------|
+| 1 | `bronzerawdata` | Lakehouse | Raw data storage — Bronze layer |
+| 2 | `silvercleansed` | Lakehouse | Cleansed & aggregated data — Silver layer |
+| 3 | `goldcurated` | Lakehouse | ML predictions & features — Gold layer |
+| 4 | `bronzerawdata` | SQL Endpoint | SQL analytics for Bronze |
+| 5 | `silvercleansed` | SQL Endpoint | SQL analytics for Silver |
+| 6 | `goldcurated` | SQL Endpoint | SQL analytics for Gold |
+| 7 | `full-etl` | Notebook | Complete Bronze→Silver→Gold pipeline (5 cells) |
+| 8 | `etl-remaining` | Notebook | Discount joins + ML + Gold predictions (3 cells) |
+| 9 | `silver-cleanse` | Notebook | Silver cleansing only |
+| 10 | `etl-step1` | Notebook | Full ETL with schema validation |
+| 11 | `lakehouse-etl` | Notebook | Initial ETL attempt |
+| 12 | `lakehouse-etl2` | Notebook | Revised ETL with fixed timestamp handling |
+| 13 | `create-sm` | Notebook | Semantic model creation via sempy |
+| 14 | `push-to-pbi` | Notebook | Push gold data to Power BI dataset |
+| 15 | `test-min` | Notebook | Spark connectivity test |
+| 16 | `test-read` | Notebook | Bronze table read test |
+| 17 | `NYCTaxiTrips` | Semantic Model | 50,002 rows, 4 DAX measures |
+| 18 | `NYC Taxi Trip Analysis` | Report | 3 pages, 14 visuals (PBIR format) |
+| 19 | `etl-remaining` | ML Experiment | GBT Regressor experiment tracking |
 
 ---
 
-### Phase 2: Bronze Layer — Data Ingestion
+## Data Sources
 
-#### 2.1 Download NYC Taxi Data
-The original workshop used Azure Blob Storage with SAS tokens. Since those expired, we use the **NYC TLC public data** directly:
+| Source | URL | Format | Size | Rows |
+|--------|-----|--------|------|------|
+| NYC Green Taxi 2015 Jan | [Download](https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2015-01.parquet) | Parquet | 22 MB | ~700K |
+| NYC Green Taxi 2023 Jan | [Download](https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2023-01.parquet) | Parquet | 1.4 MB | ~55K |
+| Discount Data | [data/NYC-Taxi-Discounts-Per-Day.csv](data/NYC-Taxi-Discounts-Per-Day.csv) | CSV | 56 KB | ~365 |
 
-```bash
-# Download parquet files
-Invoke-WebRequest -Uri "https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2015-01.parquet" -OutFile "green_tripdata_2015-01.parquet"
-Invoke-WebRequest -Uri "https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2023-01.parquet" -OutFile "green_tripdata_2023-01.parquet"
+> Source: [NYC Taxi & Limousine Commission](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
 
-# Download discount CSV
-Invoke-WebRequest -Uri "https://raw.githubusercontent.com/ekote/Build-Your-First-End-to-End-Lakehouse-Solution/fabcon/exercise-2/NYC-Taxi-Discounts-Per-Day.csv" -OutFile "NYC-Taxi-Discounts-Per-Day.csv"
-```
+---
 
-#### 2.2 Upload to Bronze Lakehouse
-```bash
-fab copy "green_tripdata_2015-01.parquet" "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Files/"
-fab copy "green_tripdata_2023-01.parquet" "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Files/"
-fab copy "NYC-Taxi-Discounts-Per-Day.csv" "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Files/"
-```
+## Fabric Items — Detailed Breakdown
 
-#### 2.3 Load Parquet as Delta Tables
-```bash
-fab table load "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Tables/green201501" \
-    --file "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Files/green_tripdata_2015-01.parquet" \
-    --format "format=parquet"
+### Lakehouses (3)
 
-fab table load "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Tables/green202301" \
-    --file "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Files/green_tripdata_2023-01.parquet" \
-    --format "format=parquet"
-```
+#### 🥉 `bronzerawdata` — Bronze Layer
 
-#### 2.4 Verify Bronze Layer
-```bash
-fab ls "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Tables"
-# Output: green201501, green202301
+**Tables (2):**
 
-fab table schema "urban-innovation-lakehouse.Workspace/bronzerawdata.Lakehouse/Tables/green201501"
-```
+| Table | Source | Columns | Key Columns |
+|-------|--------|---------|-------------|
+| `green201501` | NYC TLC 2015-01 Parquet | 20 | VendorID, lpep_pickup_datetime, lpep_dropoff_datetime, passenger_count, trip_distance, fare_amount, tip_amount, total_amount |
+| `green202301` | NYC TLC 2023-01 Parquet | 20 | Same schema (minor type diffs: passenger_count as double in 2023) |
 
-**Bronze Schema (20 columns):**
+**Files (3):**
+- `green_tripdata_2015-01.parquet` — Raw source file
+- `green_tripdata_2023-01.parquet` — Raw source file
+- `NYC-Taxi-Discounts-Per-Day.csv` — Discount reference data
+
+**Schema (20 columns):**
+
+| Column | Type (2015) | Type (2023) |
+|--------|-------------|-------------|
+| VendorID | long | long |
+| lpep_pickup_datetime | timestamp_ntz | timestamp_ntz |
+| lpep_dropoff_datetime | timestamp_ntz | timestamp_ntz |
+| store_and_fwd_flag | string | string |
+| RatecodeID | long | double |
+| PULocationID | long | long |
+| DOLocationID | long | long |
+| passenger_count | long | double |
+| trip_distance | double | double |
+| fare_amount | double | double |
+| extra | double | double |
+| mta_tax | double | double |
+| tip_amount | double | double |
+| tolls_amount | double | double |
+| ehail_fee | integer | integer |
+| improvement_surcharge | double | double |
+| total_amount | double | double |
+| payment_type | long | double |
+| trip_type | double | double |
+| congestion_surcharge | integer | double |
+
+---
+
+#### 🥈 `silvercleansed` — Silver Layer
+
+**Tables (4–6):**
+
+| Table | Description | Transformation |
+|-------|-------------|---------------|
+| `green201501_cleansed` | Cleansed 2015 data | Filter: fare > 0, distance > 0, passengers > 0 + dedup |
+| `green202301_cleansed` | Cleansed 2023 data | Same filters + dedup |
+| `green201501_avg_fare_per_month_2015_01` | Monthly aggregation 2015 | GroupBy year/month → avg(fare, distance, tip) |
+| `green202301_avg_fare_per_month_2023_01` | Monthly aggregation 2023 | GroupBy year/month → avg(fare, distance, tip) |
+| `green201501_discounts` | 2015 with discounts | Left join with discount CSV → discount_amt, final_fare |
+| `green202301_discounts` | 2023 with discounts | Left join with discount CSV → discount_amt, final_fare |
+
+**Aggregation Schema:**
+
 | Column | Type | Description |
 |--------|------|-------------|
-| VendorID | long | Taxi vendor |
-| lpep_pickup_datetime | timestamp_ntz | Pickup time |
-| lpep_dropoff_datetime | timestamp_ntz | Dropoff time |
-| passenger_count | long/double | Number of passengers |
-| trip_distance | double | Miles traveled |
-| fare_amount | double | Base fare |
-| tip_amount | double | Tip |
-| total_amount | double | Total charge |
-| ... | ... | + 12 more columns |
+| y | integer | Year |
+| m | integer | Month |
+| avg_fare | double | Average fare amount |
+| avg_dist | double | Average trip distance |
+| avg_tip | double | Average tip amount |
 
 ---
 
-### Phase 3: Silver Layer — Data Transformation
+#### 🥇 `goldcurated` — Gold Layer
 
-#### 3.1 Create and Import Transformation Notebook
+**Table: `greentaxi_predicted` (15 columns, 50,002 rows)**
 
-The notebook performs:
-1. **Data Cleansing** — Filter invalid records (fare > 0, distance > 0, passengers > 0), remove duplicates
-2. **Aggregations** — Average fare per month by year
-3. **Discount Joins** — Join with discount CSV, calculate final fares
+| Column | Type | Description | Source |
+|--------|------|-------------|--------|
+| VendorID | long | Taxi vendor ID | Original |
+| lpep_pickup_datetime | timestamp_ntz | Pickup time | Original |
+| lpep_dropoff_datetime | timestamp_ntz | Dropoff time | Original |
+| passenger_count | double | Number of passengers | Original |
+| trip_distance | double | Miles traveled | Original |
+| fare_amount | double | Base fare ($) | Original |
+| tip_amount | double | Tip ($) | Original |
+| total_amount | double | Total charge ($) | Original |
+| **trip_duration** | **double** | **Actual trip duration (minutes)** | **Computed** |
+| **predictedtrip_duration** | **double** | **ML-predicted duration (minutes)** | **GBT Model** |
+| **pickupHour** | **integer** | **Hour of day (0-23)** | **Derived** |
+| **pickupDOW** | **integer** | **Day of week (1=Sun, 7=Sat)** | **Derived** |
+| **pickupDate** | **date** | **Date only** | **Derived** |
+| **weekDayName** | **string** | **Monday, Tuesday, etc.** | **Derived** |
+| **timeBins** | **string** | **Morning/Afternoon/Evening/Night** | **Derived** |
+
+---
+
+### Notebooks (10)
+
+#### Core ETL Notebooks
+
+| Notebook | Cells | Purpose | Default Lakehouse | Known Lakehouses |
+|----------|-------|---------|-------------------|-----------------|
+| `full-etl` | 5 | Complete Bronze→Silver→Gold pipeline | bronzerawdata | bronze, silver, gold |
+| `etl-remaining` | 3 | Discount joins + ML training + Gold predictions | bronzerawdata | bronze, silver, gold |
+| `silver-cleanse` | 1 | Silver cleansing only (filter + dedupe) | bronzerawdata | bronze, silver |
+| `etl-step1` | 9 | Full ETL with schema validation | bronzerawdata | bronze, silver, gold |
+
+#### BI & Model Notebooks
+
+| Notebook | Cells | Purpose | Default Lakehouse |
+|----------|-------|---------|-------------------|
+| `create-sm` | 1 | Creates NYCTaxiTrips semantic model via sempy FabricRestClient | goldcurated |
+| `push-to-pbi` | 1 | Pushes 50K gold rows to Power BI Push dataset (10K batches) | goldcurated |
+
+#### Utility Notebooks
+
+| Notebook | Cells | Purpose |
+|----------|-------|---------|
+| `test-min` | 1 | Spark connectivity test (`print(spark.version)`) |
+| `test-read` | 1 | Bronze table read test (`SELECT COUNT(*)`) |
+| `lakehouse-etl` | 5 | Initial ETL attempt (embedded lakehouse metadata) |
+| `lakehouse-etl2` | 5 | Revised ETL with timestamp_ntz handling |
+
+---
+
+### Data Pipeline
+
+**Pipeline: `Bronze2Silver`** (Exercise 2.7 from workshop)
+
+| Setting | Value |
+|---------|-------|
+| Activity | ForEach (Sequential) |
+| Variable | `table_name` = `["green201501", "green202301"]` |
+| Inner Activity | Notebook (`notebook-2`) |
+| Parameter | `table_name: @item()` |
+
+The pipeline iterates over both table names and runs the transformation notebook for each, producing all 6 silver tables.
+
+---
+
+### Semantic Model
+
+**Name:** `NYCTaxiTrips`
+
+| Property | Value |
+|----------|-------|
+| Rows | 50,002 |
+| Columns | 13 |
+| Source Table | `goldcurated.greentaxi_predicted` |
+| Mode | Push Dataset |
+| Verified via DAX | RowCount: 50,002 \| Avg Duration: 13.4 min \| Avg Predicted: 18.9 min |
+
+**DAX Measures (4):**
+
+| Measure | Expression | Result |
+|---------|-----------|--------|
+| Avg Trip Duration | `AVERAGE(greentaxi_predicted[trip_duration])` | 13.4 min |
+| Avg Predicted Duration | `AVERAGE(greentaxi_predicted[predictedtrip_duration])` | 18.9 min |
+| Median Tip | `MEDIAN(greentaxi_predicted[tip_amount])` | — |
+| Avg Fare | `AVERAGE(greentaxi_predicted[fare_amount])` | — |
+
+---
+
+### Power BI Report
+
+**Name:** `NYC Taxi Trip Analysis`  
+**Format:** PBIR (Power BI Report as code)  
+**Pages:** 3 | **Visuals:** 14 | **Validated:** ✅ (0 errors, 20 files)
+
+---
+
+## Notebook Code — Complete Reference
+
+### Notebook: Bronze to Silver Transform
+
+**File:** `notebooks/bronze-to-silver/notebook-content.ipynb`  
+**Cells:** 5 | **Lakehouse:** bronzerawdata (default), silvercleansed, goldcurated
+
+#### Cell 1 — Data Cleansing
 
 ```python
-# Cleanse 2015 data
+# Read bronze tables, filter invalid records, remove duplicates, write to silver
 df15 = spark.sql('SELECT * FROM bronzerawdata.green201501') \
     .filter('fare_amount > 0 AND trip_distance > 0 AND passenger_count > 0') \
     .dropDuplicates()
 df15.write.mode('overwrite').format('delta') \
     .saveAsTable('silvercleansed.green201501_cleansed')
 
-# Average fare aggregation
-agg = df15.withColumn('m', month('lpep_pickup_datetime')) \
-    .withColumn('y', year('lpep_pickup_datetime')) \
-    .groupBy('y','m') \
-    .agg(round(avg('fare_amount'),2).alias('avg_fare'),
-         round(avg('trip_distance'),2).alias('avg_dist'),
-         round(avg('tip_amount'),2).alias('avg_tip'))
-agg.write.mode('overwrite').format('delta') \
-    .saveAsTable('silvercleansed.green201501_avg_fare_per_month_2015_01')
-
-# Discount join
-dfd = spark.read.option('header','true').option('inferSchema','true') \
-    .csv('Files/NYC-Taxi-Discounts-Per-Day.csv')
-joined = df15.withColumn('pdate', to_date('lpep_pickup_datetime')) \
-    .join(dfd, col('pdate')==dfd['dt'], 'left') \
-    .withColumn('discount_amt', 
-        when(col('discount').isNotNull(), col('fare_amount')*col('discount')/100)
-        .otherwise(lit(0.0))) \
-    .withColumn('final_fare', col('fare_amount') - col('discount_amt'))
-joined.write.mode('overwrite').format('delta') \
-    .saveAsTable('silvercleansed.green201501_discounts')
+df23 = spark.sql('SELECT * FROM bronzerawdata.green202301') \
+    .filter('fare_amount > 0 AND trip_distance > 0 AND passenger_count > 0') \
+    .dropDuplicates()
+df23.write.mode('overwrite').format('delta') \
+    .saveAsTable('silvercleansed.green202301_cleansed')
 ```
 
-#### 3.2 Import and Run via CLI
-```bash
-# Import notebook (requires Fabric .Notebook directory format)
-fab import "urban-innovation-lakehouse.Workspace/silver-transform.Notebook" \
-    -i "notebooks/bronze-to-silver" -f
+**What it does:**
+- Reads raw Delta tables from Bronze
+- Filters out records with zero/negative fare, distance, or passengers
+- Removes duplicate rows
+- Writes cleansed data as managed Delta tables in Silver lakehouse
 
-# Run notebook
-fab job run "urban-innovation-lakehouse.Workspace/silver-transform.Notebook" \
-    --timeout 900 --polling_interval 30
+#### Cell 2 — Monthly Fare Aggregations
+
+```python
+from pyspark.sql.functions import *
+
+for tag in ['201501', '202301']:
+    df = spark.table(f'silvercleansed.green{tag}_cleansed')
+    yr_mn = f'{tag[:4]}_{tag[4:]}'
+    agg = df.withColumn('m', month('lpep_pickup_datetime')) \
+        .withColumn('y', year('lpep_pickup_datetime')) \
+        .groupBy('y','m') \
+        .agg(
+            round(avg('fare_amount'), 2).alias('avg_fare'),
+            round(avg('trip_distance'), 2).alias('avg_dist'),
+            round(avg('tip_amount'), 2).alias('avg_tip')
+        )
+    agg.write.mode('overwrite').format('delta') \
+        .saveAsTable(f'silvercleansed.green{tag}_avg_fare_per_month_{yr_mn}')
 ```
 
-#### 3.3 Silver Tables Produced
+**What it does:**
+- Loops over both years (2015, 2023)
+- Extracts month/year from pickup datetime
+- Computes average fare, distance, and tip per month
+- Writes aggregation tables to Silver
 
-| Table | Description | Source |
-|-------|-------------|--------|
-| `green201501_cleansed` | Cleaned 2015 data | Filtered + deduped |
-| `green202301_cleansed` | Cleaned 2023 data | Filtered + deduped |
-| `green201501_avg_fare_per_month_2015_01` | Monthly avg fare 2015 | Aggregation |
-| `green202301_avg_fare_per_month_2023_01` | Monthly avg fare 2023 | Aggregation |
+#### Cell 3 — Discount Joins
+
+```python
+try:
+    dfd = spark.read.option('header','true').option('inferSchema','true') \
+        .csv('Files/NYC-Taxi-Discounts-Per-Day.csv')
+    dfd = dfd.withColumn('dt', to_date(col('date'), 'yyyy-MM-dd'))
+
+    for tag in ['201501', '202301']:
+        df = spark.table(f'silvercleansed.green{tag}_cleansed')
+        j = df.withColumn('pdate', to_date(col('lpep_pickup_datetime').cast('timestamp')))
+        j = j.join(dfd, j['pdate'] == dfd['dt'], 'left')
+        j = j.withColumn('discount_amt',
+            when(col('discount').isNotNull(), col('fare_amount') * col('discount') / 100)
+            .otherwise(lit(0.0)))
+        j = j.withColumn('final_fare', col('fare_amount') - col('discount_amt'))
+        j.write.mode('overwrite').format('delta') \
+            .saveAsTable(f'silvercleansed.green{tag}_discounts')
+except Exception as e:
+    print(f'Discount error (non-fatal): {e}')
+```
+
+**What it does:**
+- Reads discount CSV from Bronze Files/
+- Joins cleansed data with discounts on pickup date (left join)
+- Calculates `discount_amt` and `final_fare`
+- Non-fatal try/except so pipeline continues if CSV is missing
 
 ---
 
-### Phase 4: Gold Layer — ML Predictions
+### Notebook: Silver to Gold ML Pipeline
 
-#### 4.1 ML Pipeline
+**File:** `notebooks/silver-to-gold/notebook-content.ipynb`  
+**Cells:** 3 | **Lakehouse:** bronzerawdata (default), silvercleansed, goldcurated
 
-**Model:** Gradient Boosted Trees (GBTRegressor) from PySpark MLlib  
-**Training Data:** 2015 cleansed data (20,000 sample rows)  
-**Prediction Target:** `trip_duration` (minutes)  
-**Features:** `trip_distance`, `fare_amount`, `pickupHour`, `pickupDayOfWeek`, `passenger_count`
+#### Cell 1 — ML Model Training (GBT Regressor)
 
 ```python
 from pyspark.ml.feature import VectorAssembler
 from pyspark.ml.regression import GBTRegressor
 from pyspark.ml import Pipeline
 
-# Feature engineering
-df_ml = spark.table('silvercleansed.green201501_cleansed') \
-    .withColumn('trip_duration', 
-        (unix_timestamp('dropoff_ts') - unix_timestamp('pickup_ts'))/60.0) \
+# Feature engineering from 2015 data
+df_ml = spark.table('silvercleansed.green201501_cleansed')
+df_ml = df_ml \
+    .withColumn('pu', col('lpep_pickup_datetime').cast('timestamp')) \
+    .withColumn('do_ts', col('lpep_dropoff_datetime').cast('timestamp')) \
+    .withColumn('trip_duration', (unix_timestamp('do_ts') - unix_timestamp('pu')) / 60.0) \
     .filter('trip_duration > 1 AND trip_duration < 120') \
-    .withColumn('pickupHour', hour('pickup_ts')) \
-    .withColumn('pickupDOW', dayofweek('pickup_ts'))
+    .withColumn('pickupHour', hour('pu')) \
+    .withColumn('pickupDOW', dayofweek('pu')) \
+    .withColumn('pax', col('passenger_count').cast('double'))
 
-# Pipeline
+# ML Pipeline
 assembler = VectorAssembler(
-    inputCols=['trip_distance','fare_amount','pickupHour','pickupDOW','passenger_count'],
+    inputCols=['trip_distance', 'fare_amount', 'pickupHour', 'pickupDOW', 'pax'],
     outputCol='features', handleInvalid='skip')
-gbt = GBTRegressor(featuresCol='features', labelCol='trip_duration',
-    predictionCol='predictedtrip_duration', maxIter=10, maxDepth=4)
-model = Pipeline(stages=[assembler, gbt]).fit(df_ml.limit(20000))
+gbt = GBTRegressor(
+    featuresCol='features', labelCol='trip_duration',
+    predictionCol='predictedtrip_duration',
+    maxIter=10, maxDepth=4)
+model = Pipeline(stages=[assembler, gbt]).fit(df_ml.limit(15000))
+```
 
+**ML Model Details:**
+
+| Parameter | Value |
+|-----------|-------|
+| Algorithm | Gradient Boosted Trees (GBTRegressor) |
+| Training Data | 2015 cleansed (sampled 15,000 rows) |
+| Features | trip_distance, fare_amount, pickupHour, pickupDOW, passenger_count |
+| Target | trip_duration (minutes) |
+| Max Iterations | 10 |
+| Max Depth | 4 |
+| Invalid Handling | skip |
+
+#### Cell 2 — Apply Model to 2023 Data & Save Gold
+
+```python
 # Apply to 2023 data with enriched features
-gold = model.transform(df_2023) \
-    .withColumn('timeBins', 
-        when(col('pickupHour').between(6,11),'Morning')
-        .when(col('pickupHour').between(12,17),'Afternoon')
-        .when(col('pickupHour').between(18,22),'Evening')
-        .otherwise('Night'))
+df23s = spark.table('silvercleansed.green202301_cleansed')
+df23s = df23s \
+    .withColumn('pu', col('lpep_pickup_datetime').cast('timestamp')) \
+    .withColumn('do_ts', col('lpep_dropoff_datetime').cast('timestamp')) \
+    .withColumn('trip_duration', (unix_timestamp('do_ts') - unix_timestamp('pu')) / 60.0) \
+    .filter('trip_duration > 1 AND trip_duration < 120') \
+    .withColumn('pickupHour', hour('pu')) \
+    .withColumn('pickupDOW', dayofweek('pu')) \
+    .withColumn('pickupDate', to_date('pu')) \
+    .withColumn('weekDayName', date_format('pu', 'EEEE')) \
+    .withColumn('timeBins',
+        when(col('pickupHour').between(6, 11), 'Morning')
+        .when(col('pickupHour').between(12, 17), 'Afternoon')
+        .when(col('pickupHour').between(18, 22), 'Evening')
+        .otherwise('Night')) \
+    .withColumn('pax', col('passenger_count').cast('double'))
+
+preds = model.transform(df23s)
+gold = preds.select(
+    'VendorID', 'lpep_pickup_datetime', 'lpep_dropoff_datetime',
+    'passenger_count', 'trip_distance', 'fare_amount', 'tip_amount',
+    'total_amount', 'trip_duration', 'predictedtrip_duration',
+    'pickupHour', 'pickupDOW', 'pickupDate', 'weekDayName', 'timeBins')
 gold.write.mode('overwrite').format('delta') \
     .saveAsTable('goldcurated.greentaxi_predicted')
 ```
 
-#### 4.2 Gold Table Schema (15 columns)
+**Feature Engineering:**
 
-| Column | Type | Description |
-|--------|------|-------------|
-| trip_duration | double | Actual trip duration (minutes) |
-| predictedtrip_duration | double | ML-predicted duration |
-| pickupHour | integer | Hour of day (0-23) |
-| pickupDOW | integer | Day of week (1-7) |
-| pickupDate | date | Date of pickup |
-| weekDayName | string | Monday, Tuesday, etc. |
-| timeBins | string | Morning/Afternoon/Evening/Night |
-| fare_amount | double | Base fare |
-| tip_amount | double | Tip amount |
-| total_amount | double | Total charge |
-| ... | ... | + 5 more columns |
+| Feature | Logic | Example |
+|---------|-------|---------|
+| trip_duration | `(dropoff - pickup) / 60` seconds→minutes | 15.2 min |
+| pickupHour | `hour(pickup_timestamp)` | 8, 14, 22 |
+| pickupDOW | `dayofweek(pickup_timestamp)` | 1=Sun, 7=Sat |
+| pickupDate | `to_date(pickup_timestamp)` | 2023-01-15 |
+| weekDayName | `date_format(ts, 'EEEE')` | Monday, Friday |
+| timeBins | Hour ranges → categorical | Morning (6-11), Afternoon (12-17), Evening (18-22), Night |
 
 ---
 
-### Phase 5: Semantic Model & Power BI Report
+## Power BI Report — Visual Details
 
-#### 5.1 Semantic Model — `NYCTaxiTrips`
+### Page 1: Trip Analysis (4 visuals)
 
-Created via Power BI REST API with 4 DAX measures:
+| Visual | Type | Position | Size | Data Binding |
+|--------|------|----------|------|-------------|
+| `date_slicer` | Slicer | (30, 30) | 250×50 | pickupDate |
+| `duration_by_timebin` | Clustered Column Chart | (30, 100) | 580×280 | X: timeBins, Y: trip_duration + predictedtrip_duration |
+| `duration_by_weekday` | Area Chart | (640, 100) | 600×280 | X: weekDayName, Y: trip_duration + predictedtrip_duration |
+| `duration_trend` | Line Chart | (30, 400) | 1210×280 | X: pickupDate, Y: trip_duration + predictedtrip_duration |
 
-| Measure | DAX Expression |
-|---------|---------------|
-| Avg Trip Duration | `AVERAGE(greentaxi_predicted[trip_duration])` |
-| Avg Predicted Duration | `AVERAGE(greentaxi_predicted[predictedtrip_duration])` |
-| Median Tip | `MEDIAN(greentaxi_predicted[tip_amount])` |
-| Avg Fare | `AVERAGE(greentaxi_predicted[fare_amount])` |
+### Page 2: Duration Predictions (3 visuals)
 
-**Verification via DAX query:**
+| Visual | Type | Position | Size | Data Binding |
+|--------|------|----------|------|-------------|
+| `actual_vs_predicted` | Scatter Chart | (30, 30) | 600×350 | X: trip_duration, Y: predictedtrip_duration |
+| `pred_by_dow` | Clustered Bar Chart | (660, 30) | 580×350 | Category: weekDayName, Y: predictedtrip_duration + trip_duration |
+| `detail_table` | Table | (30, 400) | 1210×280 | pickupDate, trip_distance, fare_amount, trip_duration, predictedtrip_duration |
+
+### Page 3: KPI Summary (7 visuals)
+
+| Visual | Type | Position | Size | Data Binding |
+|--------|------|----------|------|-------------|
+| `card_tip` | Card | (30, 30) | 280×120 | tip_amount |
+| `card_fare` | Card | (340, 30) | 280×120 | fare_amount |
+| `card_duration` | Card | (650, 30) | 280×120 | trip_duration |
+| `card_predicted` | Card | (960, 30) | 280×120 | predictedtrip_duration |
+| `trips_donut` | Donut Chart | (30, 180) | 400×350 | Category: timeBins, Value: total_amount |
+| `fare_by_vendor` | Bar Chart | (460, 180) | 400×350 | Category: VendorID, Value: fare_amount |
+| `dist_gauge` | Gauge | (890, 180) | 350×350 | Value: trip_distance |
+
+---
+
+## Semantic Model — Measures & Schema
+
+**Model:** `NYCTaxiTrips`  
+**Source:** `goldcurated.greentaxi_predicted`  
+**Rows:** 50,002  
+**Mode:** Push Dataset
+
+### DAX Measures
+
+```dax
+Avg Trip Duration = AVERAGE(greentaxi_predicted[trip_duration])
+-- Result: 13.4 minutes
+
+Avg Predicted Duration = AVERAGE(greentaxi_predicted[predictedtrip_duration])
+-- Result: 18.9 minutes
+
+Median Tip = MEDIAN(greentaxi_predicted[tip_amount])
+
+Avg Fare = AVERAGE(greentaxi_predicted[fare_amount])
 ```
-RowCount: 50,002 | Avg Duration: 13.4 min | Avg Predicted: 18.9 min
+
+### Validation Query
+
+```dax
+EVALUATE
+ROW(
+    "RowCount", COUNTROWS(greentaxi_predicted),
+    "AvgDuration", AVERAGE(greentaxi_predicted[trip_duration]),
+    "AvgPredicted", AVERAGE(greentaxi_predicted[predictedtrip_duration])
+)
+-- Returns: 50,002 | 13.4 | 18.9
 ```
 
-#### 5.2 Power BI Report — `NYC Taxi Trip Analysis`
+---
 
-Created using `pbi-cli-tool` in PBIR format (3 pages, 14 visuals):
+## How to Deploy This Solution
 
-**Page 1 — Trip Analysis** (4 visuals)
-- 📅 Date slicer (pickupDate filter)
-- 📊 Clustered column chart: Avg duration & predicted duration by time bins
-- 📈 Area chart: Duration by weekday
-- 📉 Line chart: Duration trend over time
+### Prerequisites
 
-**Page 2 — Duration Predictions** (3 visuals)
-- 🔵 Scatter chart: Actual vs predicted trip duration
-- 📊 Clustered bar: Predictions by day of week
-- 📋 Detail table: Date, distance, fare, durations
+- Microsoft Fabric capacity (Trial or F2+)
+- `pip install ms-fabric-cli pbi-cli-tool`
+- Authenticate: `fab auth login`
 
-**Page 3 — KPI Summary** (7 visuals)
-- 💳 4 Card visuals: Median tip, Avg fare, Avg duration, Avg predicted
-- 🍩 Donut chart: Total amount by time bins
-- 📊 Bar chart: Fare by vendor
-- ⏱️ Gauge: Trip distance
+### Step-by-Step
 
-```bash
-# Scaffold, add pages, visuals, bind data, validate, and import
-pbi report create <dir> --name "NYC Taxi Trip Analysis"
-pbi report add-page --display-name "Trip Analysis" --name trip_analysis
-pbi visual add --page trip_analysis --type slicer --name date_slicer --x 30 --y 30 --width 250 --height 50
-pbi visual bind date_slicer --page trip_analysis --field "greentaxi_predicted[pickupDate]"
-# ... (14 visuals total)
-pbi report validate  # ✅ valid: True, errors: [], files_checked: 20
-fab import "workspace/NYC Taxi Trip Analysis.Report" -i <dir> -f
-```
+1. **Create workspace** and 3 lakehouses (bronzerawdata, silvercleansed, goldcurated)
+2. **Download** NYC Taxi parquet files + discount CSV (see [Data Sources](#data-sources))
+3. **Upload** files to `bronzerawdata/Files/` and load as Delta tables
+4. **Import** `notebooks/bronze-to-silver/` notebook → run it (produces Silver layer)
+5. **Import** `notebooks/silver-to-gold/` notebook → run it (trains ML model, produces Gold layer)
+6. **Import** `report/` folder → report binds to the semantic model automatically
+7. **Open** the report in Power BI to view dashboards
+
+---
+
+## Key Learnings & Gotchas
+
+| # | Learning | Detail |
+|---|---------|--------|
+| 1 | **Notebook format matters** | Fabric notebooks need `dependencies.lakehouse` in metadata with `known_lakehouses`, `default_lakehouse`, and `default_lakehouse_workspace_id` |
+| 2 | **Cell source format** | Source must be a single string with `\n` — not separate list items without newlines |
+| 3 | **timestamp_ntz** | Fabric uses `timestamp_ntz` type; must `.cast('timestamp')` before `unix_timestamp()` |
+| 4 | **Schema differences** | 2015 vs 2023 NYC data has type diffs (passenger_count: long vs double) — handle with `.cast()` |
+| 5 | **Delta table loading** | `fab table load` handles Parquet→Delta conversion with automatic V-Order optimization |
+| 6 | **Push datasets** | Power BI Push API accepts 10K rows per batch; great for programmatic dataset population |
+| 7 | **PBIR reports** | `pbi-cli-tool` creates code-based reports that can be version-controlled and imported to Fabric |
+| 8 | **Capacity matters** | Trial capacity may have Spark startup issues; F16+ recommended for production |
 
 ---
 
@@ -394,99 +595,52 @@ fab import "workspace/NYC Taxi Trip Analysis.Report" -i <dir> -f
 
 ```
 fabric-lakehouse-end-to-end/
-├── README.md                           # This file
-├── LICENSE
+├── README.md                           # This comprehensive guide
+├── LICENSE                             # MIT License
 ├── .gitignore
 ├── data/
-│   └── NYC-Taxi-Discounts-Per-Day.csv  # Discount data for joins
+│   └── NYC-Taxi-Discounts-Per-Day.csv  # Discount reference data (365 rows)
 ├── notebooks/
 │   ├── bronze-to-silver/               # Fabric .Notebook format
-│   │   ├── .platform
-│   │   └── notebook-content.ipynb      # Cleanse + aggregate + discount join
+│   │   ├── .platform                   # Notebook metadata (type, displayName)
+│   │   └── notebook-content.ipynb      # 5 cells: cleanse + aggregate + discount + ML + gold
 │   └── silver-to-gold/                 # Fabric .Notebook format
 │       ├── .platform
-│       └── notebook-content.ipynb      # ML training + gold predictions
+│       └── notebook-content.ipynb      # 3 cells: discount joins + ML training + gold predictions
 ├── report/
-│   ├── NYC Taxi Trip Analysis.pbip     # PBIP project file
+│   ├── NYC Taxi Trip Analysis.pbip     # PBIP project entry point
 │   ├── NYC Taxi Trip Analysis.Report/  # PBIR report definition
-│   │   ├── .platform
-│   │   ├── definition.pbir
+│   │   ├── .platform                   # Report metadata
+│   │   ├── definition.pbir             # Dataset binding configuration
 │   │   └── definition/
-│   │       ├── report.json
-│   │       ├── version.json
-│   │       └── pages/                  # 3 pages, 14 visuals
+│   │       ├── report.json             # Report-level settings
+│   │       ├── version.json            # PBIR version
+│   │       └── pages/
+│   │           ├── pages.json          # Page registry
+│   │           ├── trip_analysis/      # Page 1: 4 visuals (slicer, column, area, line)
+│   │           ├── predictions/        # Page 2: 3 visuals (scatter, bar, table)
+│   │           └── kpi_summary/        # Page 3: 7 visuals (4 cards, donut, bar, gauge)
 │   └── NYC Taxi Trip Analysis.SemanticModel/
 │       ├── .platform
-│       ├── definition.pbism
+│       ├── definition.pbism            # Semantic model entry point
 │       └── definition/
-│           └── model.tmdl              # TMDL semantic model definition
-├── scripts/
-│   ├── create_nb.py                    # Generate bronze→silver notebook
-│   ├── create_remaining.py             # Generate silver→gold notebook
-│   └── create_push_nb.py              # Push data to PBI dataset
-└── docs/
-    └── images/
+│           └── model.tmdl              # TMDL model definition (tables, measures)
+└── scripts/
+    ├── create_nb.py                    # Python: generates bronze→silver notebook JSON
+    ├── create_remaining.py             # Python: generates silver→gold notebook JSON
+    └── create_push_nb.py              # Python: generates PBI push notebook JSON
 ```
-
----
-
-## Data Sources
-
-| Source | URL | Format | Size |
-|--------|-----|--------|------|
-| NYC Green Taxi 2015 Jan | `https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2015-01.parquet` | Parquet | 22 MB |
-| NYC Green Taxi 2023 Jan | `https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2023-01.parquet` | Parquet | 1.4 MB |
-| Discount Data | `data/NYC-Taxi-Discounts-Per-Day.csv` | CSV | 56 KB |
-
-> Data provided by [NYC Taxi & Limousine Commission](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
-
----
-
-## CLI Commands Reference
-
-### Fabric CLI (`fab`)
-```bash
-fab auth login                    # Authenticate
-fab mkdir <path>.Workspace        # Create workspace
-fab mkdir <path>.Lakehouse        # Create lakehouse
-fab copy <local> <fabric-path>    # Upload files
-fab table load <table> --file <f> # Load Delta table
-fab ls <path>                     # List items
-fab job run <notebook> --timeout N # Run notebook
-fab export <workspace> -o <dir>   # Export items
-fab import <name> -i <dir> -f     # Import items
-```
-
-### Power BI CLI (`pbi`)
-```bash
-pbi report create <dir> --name <n>           # Scaffold report
-pbi report add-page --display-name <n>       # Add page
-pbi visual add --page <p> --type <t>         # Add visual
-pbi visual bind <name> --page <p> --field <f> # Bind data
-pbi report validate                          # Validate report
-pbi report list-pages                        # List pages
-```
-
----
-
-## Key Learnings
-
-1. **Fabric Notebook Format** — Notebooks require `dependencies.lakehouse` metadata with `known_lakehouses`, `default_lakehouse`, and `default_lakehouse_workspace_id` to resolve table references
-2. **Notebook Source Format** — Cell source must be a single string with `\n` (not separate list items without newlines)
-3. **Delta Table Loading** — `fab table load` handles Parquet→Delta conversion automatically with V-Order optimization
-4. **timestamp_ntz** — Fabric uses `timestamp_ntz` type; cast to `timestamp` before using `unix_timestamp()`
-5. **Push Datasets** — For programmatic semantic model population, Power BI Push API works reliably (10K rows per batch)
-6. **PBIR Reports** — `pbi-cli-tool` creates reports in PBIR format that can be imported to Fabric via `fab import`
 
 ---
 
 ## References
 
 - [Microsoft Fabric Lakehouse Overview](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-overview)
-- [Fabric CLI Documentation](https://aka.ms/fabric-cli)
+- [Medallion Architecture in Fabric](https://learn.microsoft.com/en-us/fabric/onelake/onelake-medallion-lakehouse-architecture)
+- [PySpark MLlib — GBTRegressor](https://spark.apache.org/docs/latest/api/python/reference/api/pyspark.ml.regression.GBTRegressor.html)
+- [Power BI PBIR Format](https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-report)
 - [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
 - [Build Your First End-to-End Lakehouse Solution (Workshop)](https://github.com/AmishSinhaMS/Build-Your-First-End-to-End-Lakehouse-Solution)
-- [PySpark MLlib GBTRegressor](https://spark.apache.org/docs/latest/api/python/reference/api/pyspark.ml.regression.GBTRegressor.html)
 
 ---
 
